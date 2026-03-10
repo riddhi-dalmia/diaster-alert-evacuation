@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DAEMS — Disaster Alert & Evacuation Management System</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,700;1,300&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --red: #FF2D2D;
+    --red-dark: #C41E1E;
+    --orange: #FF6B00;
+    --yellow: #FFD600;
+    --bg: #0A0A0A;
+    --bg2: #111111;
+    --bg3: #1A1A1A;
+    --surface: #1E1E1E;
+    --border: #2A2A2A;
+    --text: #F0F0F0;
+    --muted: #888;
+    --green: #00FF88;
+    --blue: #00AAFF;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.4;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--red); }
+
+  /* NAV */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 40px;
+    background: rgba(10,10,10,0.85);
+    backdrop-filter: blur(20px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .nav-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    letter-spacing: 3px;
+    color: var(--red);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .nav-logo .dot {
+    width: 8px; height: 8px;
+    background: var(--red);
+    border-radius: 50%;
+    animation: pulse-red 1.4s ease-in-out infinite;
+  }
+
+  @keyframes pulse-red {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(255,45,45,0.7); }
+    50% { box-shadow: 0 0 0 8px rgba(255,45,45,0); }
+  }
+
+  .nav-links { display: flex; gap: 32px; align-items: center; }
+  .nav-links a {
+    font-size: 0.85rem;
+    font-weight: 500;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--text); }
+
+  .nav-alert-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    padding: 10px 20px;
+    background: var(--red);
+    color: white;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .nav-alert-btn:hover { background: var(--red-dark); transform: scale(0.98); }
+
+  /* HERO */
+  .hero {
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 120px 40px 80px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .hero-grid-bg {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255,45,45,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255,45,45,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    animation: grid-move 20s linear infinite;
+  }
+
+  @keyframes grid-move {
+    0% { transform: translateY(0); }
+    100% { transform: translateY(60px); }
+  }
+
+  .hero-glow {
+    position: absolute;
+    width: 600px; height: 600px;
+    background: radial-gradient(circle, rgba(255,45,45,0.12) 0%, transparent 70%);
+    top: -100px; right: -100px;
+    animation: glow-pulse 4s ease-in-out infinite;
+  }
+
+  @keyframes glow-pulse {
+    0%, 100% { transform: scale(1); opacity: 0.8; }
+    50% { transform: scale(1.1); opacity: 1; }
+  }
+
+  .hero-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--red);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 24px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: fadeUp 0.8s ease forwards;
+    opacity: 0;
+  }
+
+  .hero-tag::before {
+    content: '';
+    width: 40px; height: 1px;
+    background: var(--red);
+  }
+
+  .hero-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(4rem, 10vw, 10rem);
+    line-height: 0.92;
+    letter-spacing: -1px;
+    animation: fadeUp 0.8s ease 0.15s forwards;
+    opacity: 0;
+  }
+
+  .hero-title .accent { color: var(--red); }
+  .hero-title .stroke {
+    -webkit-text-stroke: 1px rgba(240,240,240,0.3);
+    color: transparent;
+  }
+
+  .hero-sub {
+    font-size: 1rem;
+    color: var(--muted);
+    max-width: 500px;
+    line-height: 1.7;
+    margin-top: 28px;
+    animation: fadeUp 0.8s ease 0.3s forwards;
+    opacity: 0;
+  }
+
+  .hero-actions {
+    display: flex;
+    gap: 16px;
+    margin-top: 48px;
+    animation: fadeUp 0.8s ease 0.45s forwards;
+    opacity: 0;
+  }
+
+  .btn-primary {
+    padding: 16px 36px;
+    background: var(--red);
+    color: white;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 700;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-primary::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: white;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+  .btn-primary:hover::after { opacity: 0.1; }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(255,45,45,0.4); }
+
+  .btn-outline {
+    padding: 16px 36px;
+    background: transparent;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 500;
+    font-size: 0.9rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .btn-outline:hover { border-color: var(--text); background: rgba(255,255,255,0.04); }
+
+  .hero-stats {
+    display: flex;
+    gap: 60px;
+    margin-top: 80px;
+    padding-top: 40px;
+    border-top: 1px solid var(--border);
+    animation: fadeUp 0.8s ease 0.6s forwards;
+    opacity: 0;
+  }
+
+  .stat-item { }
+  .stat-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3rem;
+    color: var(--text);
+    line-height: 1;
+  }
+  .stat-num span { color: var(--red); }
+  .stat-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-top: 4px;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ALERT TICKER */
+  .ticker-wrap {
+    background: var(--red);
+    padding: 12px 0;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .ticker-label {
+    position: absolute;
+    left: 0; top: 0; bottom: 0;
+    background: #8B0000;
+    padding: 0 20px;
+    display: flex;
+    align-items: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 2px;
+    font-weight: 700;
+    z-index: 2;
+    white-space: nowrap;
+  }
+
+  .ticker-content {
+    display: flex;
+    animation: ticker 30s linear infinite;
+    white-space: nowrap;
+    padding-left: 200px;
+  }
+
+  .ticker-content span {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    padding: 0 40px;
+    color: white;
+  }
+
+  .ticker-content span::before { content: '⚠ '; }
+
+  @keyframes ticker {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  /* SECTION COMMON */
+  section { padding: 100px 40px; }
+
+  .section-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--red);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 16px;
+  }
+
+  .section-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2.5rem, 5vw, 4.5rem);
+    line-height: 1;
+    letter-spacing: 1px;
+    margin-bottom: 24px;
+  }
+
+  /* LIVE DASHBOARD */
+  .dashboard {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .dashboard-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: 48px;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--green);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .live-dot {
+    width: 8px; height: 8px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse-green 1.2s ease-in-out infinite;
+  }
+
+  @keyframes pulse-green {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(0,255,136,0.6); }
+    50% { box-shadow: 0 0 0 6px rgba(0,255,136,0); }
+  }
+
+  .dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    margin-bottom: 2px;
+  }
+
+  .dash-card {
+    background: var(--surface);
+    padding: 28px;
+    position: relative;
+    overflow: hidden;
+    transition: background 0.2s;
+  }
+
+  .dash-card:hover { background: #222; }
+
+  .dash-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .dash-card.red::before { background: var(--red); }
+  .dash-card.orange::before { background: var(--orange); }
+  .dash-card.yellow::before { background: var(--yellow); }
+  .dash-card.green::before { background: var(--green); }
+
+  .dash-icon {
+    font-size: 1.5rem;
+    margin-bottom: 16px;
+    display: block;
+  }
+
+  .dash-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 3.5rem;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .dash-card.red .dash-num { color: var(--red); }
+  .dash-card.orange .dash-num { color: var(--orange); }
+  .dash-card.yellow .dash-num { color: var(--yellow); }
+  .dash-card.green .dash-num { color: var(--green); }
+
+  .dash-label {
+    font-size: 0.75rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .dash-change {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    margin-top: 12px;
+  }
+
+  .dash-change.up { color: var(--red); }
+  .dash-change.down { color: var(--green); }
+
+  /* ALERTS TABLE */
+  .alerts-row {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 2px;
+  }
+
+  .alerts-table-wrap, .map-placeholder {
+    background: var(--surface);
+    padding: 32px;
+  }
+
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .table-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.4rem;
+    letter-spacing: 2px;
+  }
+
+  .filter-btns { display: flex; gap: 8px; }
+
+  .filter-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    padding: 6px 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .filter-btn.active, .filter-btn:hover {
+    border-color: var(--red);
+    color: var(--red);
+    background: rgba(255,45,45,0.08);
+  }
+
+  .alert-row {
+    display: grid;
+    grid-template-columns: 2px 1fr auto;
+    gap: 16px;
+    align-items: center;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--border);
+    transition: background 0.15s;
+    cursor: default;
+  }
+
+  .alert-row:hover { background: rgba(255,255,255,0.02); margin: 0 -32px; padding: 16px 32px; }
+
+  .alert-row:last-child { border-bottom: none; }
+
+  .alert-bar { align-self: stretch; }
+  .alert-bar.critical { background: var(--red); }
+  .alert-bar.high { background: var(--orange); }
+  .alert-bar.medium { background: var(--yellow); }
+  .alert-bar.low { background: var(--green); }
+
+  .alert-info {}
+  .alert-type {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 4px;
+  }
+
+  .alert-loc {
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .alert-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    padding: 5px 12px;
+    border: 1px solid;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .alert-badge.critical { color: var(--red); border-color: var(--red); background: rgba(255,45,45,0.1); }
+  .alert-badge.high { color: var(--orange); border-color: var(--orange); background: rgba(255,107,0,0.1); }
+  .alert-badge.medium { color: var(--yellow); border-color: var(--yellow); background: rgba(255,214,0,0.1); }
+  .alert-badge.low { color: var(--green); border-color: var(--green); background: rgba(0,255,136,0.1); }
+
+  /* MAP PLACEHOLDER */
+  .map-placeholder {
+    position: relative;
+    min-height: 300px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .map-visual {
+    flex: 1;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    min-height: 220px;
+    margin-top: 16px;
+  }
+
+  .map-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,170,255,0.06) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,170,255,0.06) 1px, transparent 1px);
+    background-size: 30px 30px;
+  }
+
+  .map-pin {
+    position: absolute;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    transform: translate(-50%,-50%);
+  }
+
+  .map-pin::after {
+    content: '';
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+    animation: ping 2s ease-out infinite;
+  }
+
+  .map-pin.red { background: var(--red); }
+  .map-pin.red::after { border: 1px solid var(--red); }
+  .map-pin.orange { background: var(--orange); }
+  .map-pin.orange::after { border: 1px solid var(--orange); }
+  .map-pin.green { background: var(--green); }
+  .map-pin.green::after { border: 1px solid var(--green); }
+
+  @keyframes ping {
+    0% { transform: scale(1); opacity: 1; }
+    100% { transform: scale(3); opacity: 0; }
+  }
+
+  .map-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 12px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* FEATURES */
+  .features {
+    background: var(--bg);
+  }
+
+  .features-intro {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: end;
+    margin-bottom: 80px;
+  }
+
+  .features-desc {
+    font-size: 1rem;
+    color: var(--muted);
+    line-height: 1.8;
+    max-width: 440px;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+  }
+
+  .feature-card {
+    background: var(--surface);
+    padding: 36px 32px;
+    position: relative;
+    overflow: hidden;
+    cursor: default;
+    transition: transform 0.3s, background 0.2s;
+  }
+
+  .feature-card:hover {
+    background: #222;
+    transform: translateY(-4px);
+  }
+
+  .feature-card::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--red);
+    transform: scaleX(0);
+    transition: transform 0.3s;
+    transform-origin: left;
+  }
+
+  .feature-card:hover::after { transform: scaleX(1); }
+
+  .feature-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 5rem;
+    line-height: 1;
+    color: rgba(255,45,45,0.08);
+    position: absolute;
+    top: 16px; right: 20px;
+    user-select: none;
+  }
+
+  .feature-icon {
+    font-size: 2rem;
+    margin-bottom: 20px;
+    display: block;
+  }
+
+  .feature-name {
+    font-weight: 700;
+    font-size: 1.05rem;
+    margin-bottom: 12px;
+    letter-spacing: 0.5px;
+  }
+
+  .feature-desc {
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  /* ROLES SECTION */
+  .roles {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .roles-tabs {
+    display: flex;
+    gap: 0;
+    margin-bottom: 48px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .role-tab {
+    padding: 16px 32px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    border-bottom: 2px solid transparent;
+    margin-bottom: -1px;
+  }
+
+  .role-tab.active, .role-tab:hover {
+    color: var(--text);
+    border-bottom-color: var(--red);
+  }
+
+  .role-content {
+    display: none;
+    grid-template-columns: 1fr 1fr;
+    gap: 60px;
+    align-items: center;
+  }
+
+  .role-content.active { display: grid; }
+
+  .role-actions {
+    list-style: none;
+    margin-top: 24px;
+  }
+
+  .role-actions li {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+  }
+
+  .role-actions li:last-child { border-bottom: none; }
+
+  .role-actions li::before {
+    content: '→';
+    color: var(--red);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .role-visual {
+    background: var(--surface);
+    padding: 40px;
+    position: relative;
+    min-height: 300px;
+  }
+
+  .role-visual-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 6rem;
+    line-height: 1;
+    color: rgba(255,45,45,0.06);
+    position: absolute;
+    bottom: 20px;
+    right: 20px;
+    letter-spacing: 2px;
+    user-select: none;
+  }
+
+  .mini-ui {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 20px;
+    border-radius: 0;
+  }
+
+  .mini-ui-bar {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+
+  .mini-dot { width: 10px; height: 10px; border-radius: 50%; }
+  .mini-dot.r { background: var(--red); }
+  .mini-dot.y { background: var(--yellow); }
+  .mini-dot.g { background: var(--green); }
+
+  .mini-row {
+    height: 10px;
+    background: var(--border);
+    margin-bottom: 8px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .mini-row::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; height: 100%;
+    background: var(--red);
+    animation: load-bar 3s ease infinite;
+  }
+
+  @keyframes load-bar {
+    0% { width: 0%; }
+    60% { width: 85%; }
+    100% { width: 85%; }
+  }
+
+  .mini-row:nth-child(3)::after { animation-delay: 0.3s; background: var(--orange); }
+  .mini-row:nth-child(4)::after { animation-delay: 0.6s; background: var(--yellow); width: 60%; }
+
+  /* EVACUATION SECTION */
+  .evacuation {
+    background: var(--bg);
+  }
+
+  .evac-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 2px;
+    margin-top: 60px;
+  }
+
+  .evac-step {
+    background: var(--surface);
+    padding: 40px 32px;
+    position: relative;
+  }
+
+  .evac-step-num {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1rem;
+    color: var(--red);
+    letter-spacing: 3px;
+    margin-bottom: 16px;
+    font-size: 0.8rem;
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .evac-step-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2rem;
+    letter-spacing: 1px;
+    margin-bottom: 16px;
+  }
+
+  .evac-step-desc {
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  .evac-connector {
+    position: absolute;
+    right: -1px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 0;
+    height: 0;
+    border-top: 12px solid transparent;
+    border-bottom: 12px solid transparent;
+    border-left: 12px solid var(--red);
+    z-index: 1;
+  }
+
+  /* REPORT EMERGENCY */
+  .report {
+    background: var(--bg2);
+    border-top: 1px solid var(--border);
+  }
+
+  .report-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 80px;
+    align-items: start;
+  }
+
+  .report-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .form-group { display: flex; flex-direction: column; gap: 8px; }
+
+  .form-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .form-input, .form-select, .form-textarea {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    padding: 14px 16px;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+  }
+
+  .form-input:focus, .form-select:focus, .form-textarea:focus {
+    border-color: var(--red);
+  }
+
+  .form-textarea { resize: vertical; min-height: 100px; }
+
+  .form-select option { background: var(--bg2); }
+
+  .severity-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .severity-btn {
+    flex: 1;
+    padding: 10px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .severity-btn:hover, .severity-btn.selected { color: var(--text); }
+  .severity-btn[data-sev="low"]:hover, .severity-btn[data-sev="low"].selected { border-color: var(--green); color: var(--green); background: rgba(0,255,136,0.08); }
+  .severity-btn[data-sev="medium"]:hover, .severity-btn[data-sev="medium"].selected { border-color: var(--yellow); color: var(--yellow); background: rgba(255,214,0,0.08); }
+  .severity-btn[data-sev="high"]:hover, .severity-btn[data-sev="high"].selected { border-color: var(--orange); color: var(--orange); background: rgba(255,107,0,0.08); }
+  .severity-btn[data-sev="critical"]:hover, .severity-btn[data-sev="critical"].selected { border-color: var(--red); color: var(--red); background: rgba(255,45,45,0.08); }
+
+  .submit-btn {
+    padding: 18px;
+    background: var(--red);
+    color: white;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.3rem;
+    letter-spacing: 3px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 8px;
+  }
+
+  .submit-btn:hover {
+    background: var(--red-dark);
+    box-shadow: 0 8px 32px rgba(255,45,45,0.3);
+  }
+
+  .report-info {
+    padding-top: 12px;
+  }
+
+  .report-info-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.5rem;
+    line-height: 1.1;
+    margin-bottom: 20px;
+  }
+
+  .report-info-desc {
+    font-size: 0.9rem;
+    color: var(--muted);
+    line-height: 1.8;
+    margin-bottom: 36px;
+  }
+
+  .info-items { display: flex; flex-direction: column; gap: 16px; }
+
+  .info-item {
+    display: flex;
+    gap: 16px;
+    align-items: flex-start;
+    padding: 20px;
+    background: var(--surface);
+    border-left: 2px solid var(--red);
+  }
+
+  .info-item-icon { font-size: 1.4rem; flex-shrink: 0; }
+
+  .info-item-text {}
+  .info-item-name { font-weight: 600; font-size: 0.9rem; margin-bottom: 4px; }
+  .info-item-desc { font-size: 0.8rem; color: var(--muted); line-height: 1.5; }
+
+  /* FOOTER */
+  footer {
+    background: var(--bg);
+    border-top: 1px solid var(--border);
+    padding: 60px 40px 40px;
+  }
+
+  .footer-top {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr;
+    gap: 60px;
+    margin-bottom: 60px;
+    padding-bottom: 60px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .footer-brand {}
+  .footer-logo {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.8rem;
+    letter-spacing: 3px;
+    color: var(--red);
+    margin-bottom: 16px;
+  }
+
+  .footer-desc {
+    font-size: 0.85rem;
+    color: var(--muted);
+    line-height: 1.7;
+    max-width: 280px;
+  }
+
+  .footer-col-title {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .footer-links { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+  .footer-links li a {
+    font-size: 0.85rem;
+    color: var(--muted);
+    text-decoration: none;
+    transition: color 0.2s;
+  }
+  .footer-links li a:hover { color: var(--text); }
+
+  .footer-bottom {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .footer-copy {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+  }
+
+  .footer-credits {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-align: right;
+  }
+
+  .footer-credits span { color: var(--red); }
+
+  /* SUCCESS TOAST */
+  .toast {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    background: var(--green);
+    color: #000;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    letter-spacing: 1px;
+    padding: 16px 24px;
+    z-index: 9999;
+    transform: translateY(100px);
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    font-weight: 700;
+  }
+
+  .toast.show { transform: translateY(0); opacity: 1; }
+
+  /* MODAL */
+  .modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.3s;
+    backdrop-filter: blur(8px);
+  }
+
+  .modal-overlay.open { opacity: 1; pointer-events: all; }
+
+  .modal {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    padding: 48px;
+    max-width: 480px;
+    width: 90%;
+    position: relative;
+    transform: translateY(20px);
+    transition: transform 0.3s;
+  }
+
+  .modal-overlay.open .modal { transform: translateY(0); }
+
+  .modal-close {
+    position: absolute;
+    top: 20px; right: 20px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 1.2rem;
+    cursor: pointer;
+    transition: color 0.2s;
+  }
+  .modal-close:hover { color: var(--text); }
+
+  .modal-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 2.5rem;
+    letter-spacing: 2px;
+    margin-bottom: 8px;
+  }
+
+  .modal-sub {
+    font-size: 0.85rem;
+    color: var(--muted);
+    margin-bottom: 32px;
+  }
+
+  .modal-type-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .modal-type-btn {
+    padding: 20px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-align: left;
+    transition: all 0.2s;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .modal-type-btn:hover {
+    border-color: var(--red);
+    color: var(--text);
+    background: rgba(255,45,45,0.06);
+  }
+
+  .modal-type-icon { font-size: 1.5rem; }
+  .modal-type-name { font-weight: 600; font-size: 0.9rem; }
+  .modal-type-desc { font-size: 0.75rem; color: var(--muted); }
+
+  /* SHELTER TABLE */
+  .shelter-section {
+    background: var(--bg);
+    padding: 100px 40px;
+  }
+
+  .shelter-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    margin-top: 48px;
+  }
+
+  .shelter-card {
+    background: var(--surface);
+    padding: 32px;
+    position: relative;
+    transition: background 0.2s;
+    cursor: default;
+  }
+
+  .shelter-card:hover { background: #222; }
+
+  .shelter-status {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 20px;
+  }
+
+  .shelter-status-dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+  }
+
+  .shelter-status-dot.open { background: var(--green); }
+  .shelter-status-dot.limited { background: var(--yellow); }
+  .shelter-status-dot.full { background: var(--red); }
+
+  .shelter-status.open { color: var(--green); }
+  .shelter-status.limited { color: var(--yellow); }
+  .shelter-status.full { color: var(--red); }
+
+  .shelter-name {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: 1.6rem;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+
+  .shelter-location {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem;
+    color: var(--muted);
+    margin-bottom: 20px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .capacity-bar-wrap {
+    margin-bottom: 16px;
+  }
+
+  .capacity-label {
+    display: flex;
+    justify-content: space-between;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.65rem;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .capacity-bar {
+    height: 4px;
+    background: var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .capacity-fill {
+    position: absolute;
+    top: 0; left: 0; bottom: 0;
+    transition: width 1s ease;
+  }
+
+  .capacity-fill.ok { background: var(--green); }
+  .capacity-fill.warn { background: var(--yellow); }
+  .capacity-fill.danger { background: var(--red); }
+
+  .shelter-facilities {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 16px;
+  }
+
+  .facility-tag {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.6rem;
+    padding: 4px 10px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  /* RESPONSIVE */
+  @media (max-width: 900px) {
+    nav { padding: 16px 20px; }
+    .nav-links { display: none; }
+    .hero { padding: 100px 20px 60px; }
+    section { padding: 60px 20px; }
+    .dashboard-grid { grid-template-columns: 1fr 1fr; }
+    .alerts-row { grid-template-columns: 1fr; }
+    .features-intro { grid-template-columns: 1fr; gap: 32px; }
+    .features-grid { grid-template-columns: 1fr; }
+    .report-grid { grid-template-columns: 1fr; }
+    .shelter-grid { grid-template-columns: 1fr; }
+    .evac-grid { grid-template-columns: 1fr; }
+    .footer-top { grid-template-columns: 1fr 1fr; }
+    .roles-tabs { flex-wrap: wrap; }
+    .role-content { grid-template-columns: 1fr; }
+    .hero-stats { gap: 30px; flex-wrap: wrap; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-logo">
+    <div class="dot"></div>
+    DAEMS
+  </div>
+  <div class="nav-links">
+    <a href="#dashboard">Dashboard</a>
+    <a href="#features">Features</a>
+    <a href="#roles">Access</a>
+    <a href="#shelters">Shelters</a>
+    <a href="#report">Report</a>
+  </div>
+  <button class="nav-alert-btn" onclick="openModal()">⚠ Issue Alert</button>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="home">
+  <div class="hero-grid-bg"></div>
+  <div class="hero-glow"></div>
+  <div style="position:relative;z-index:1;">
+    <div class="hero-tag">VIT SCOPE — Software Engineering Lab 2026</div>
+    <h1 class="hero-title">
+      DISASTER<br>
+      <span class="accent">ALERT</span> &amp;<br>
+      <span class="stroke">EVACUATION</span>
+    </h1>
+    <p class="hero-sub">A centralized real-time emergency response platform — managing alerts, evacuation routes, rescue operations, and shelter coordination during critical events.</p>
+    <div class="hero-actions">
+      <button class="btn-primary" onclick="document.getElementById('dashboard').scrollIntoView({behavior:'smooth'})">View Dashboard</button>
+      <button class="btn-outline" onclick="document.getElementById('report').scrollIntoView({behavior:'smooth'})">Report Emergency</button>
+    </div>
+    <div class="hero-stats">
+      <div class="stat-item">
+        <div class="stat-num" id="counter1">0<span>+</span></div>
+        <div class="stat-label">Active Alerts</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="counter2">0<span>+</span></div>
+        <div class="stat-label">Shelters Ready</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="counter3">0<span>%</span></div>
+        <div class="stat-label">System Uptime</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="counter4">0<span>s</span></div>
+        <div class="stat-label">Alert Delivery</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TICKER -->
+<div class="ticker-wrap">
+  <div class="ticker-label">LIVE FEED</div>
+  <div class="ticker-content">
+    <span>FLOOD WARNING — Chennai North Zone — Severity: HIGH</span>
+    <span>CYCLONE ALERT — Coastal Region 4 — Shelter B2 Activated</span>
+    <span>EARTHQUAKE — Magnitude 4.2 — Rescue Team Delta Deployed</span>
+    <span>FIRE OUTBREAK — Industrial Sector 7 — Evacuation In Progress</span>
+    <span>SYSTEM STATUS — All rescue channels OPERATIONAL</span>
+    <span>SHELTER UPDATE — Government School #3 — Capacity 78% Full</span>
+    <span>FLOOD WARNING — Chennai North Zone — Severity: HIGH</span>
+    <span>CYCLONE ALERT — Coastal Region 4 — Shelter B2 Activated</span>
+    <span>EARTHQUAKE — Magnitude 4.2 — Rescue Team Delta Deployed</span>
+    <span>FIRE OUTBREAK — Industrial Sector 7 — Evacuation In Progress</span>
+    <span>SYSTEM STATUS — All rescue channels OPERATIONAL</span>
+    <span>SHELTER UPDATE — Government School #3 — Capacity 78% Full</span>
+  </div>
+</div>
+
+<!-- DASHBOARD -->
+<section class="dashboard" id="dashboard">
+  <div class="dashboard-header">
+    <div>
+      <div class="section-tag">// LIVE OPERATIONS</div>
+      <div class="section-title">Control Dashboard</div>
+    </div>
+    <div class="live-badge">
+      <div class="live-dot"></div>
+      LIVE — Updated 3s ago
+    </div>
+  </div>
+
+  <div class="dashboard-grid">
+    <div class="dash-card red">
+      <span class="dash-icon">🔴</span>
+      <div class="dash-num">12</div>
+      <div class="dash-label">Active Disasters</div>
+      <div class="dash-change up">↑ +3 in last hour</div>
+    </div>
+    <div class="dash-card orange">
+      <span class="dash-icon">🚨</span>
+      <div class="dash-num">47</div>
+      <div class="dash-label">Alerts Issued</div>
+      <div class="dash-change up">↑ +8 today</div>
+    </div>
+    <div class="dash-card yellow">
+      <span class="dash-icon">🏃</span>
+      <div class="dash-num">3,240</div>
+      <div class="dash-label">Citizens Evacuated</div>
+      <div class="dash-change down">↑ +420 ongoing</div>
+    </div>
+    <div class="dash-card green">
+      <span class="dash-icon">🏥</span>
+      <div class="dash-num">18</div>
+      <div class="dash-label">Shelters Active</div>
+      <div class="dash-change down">↓ 4 at capacity</div>
+    </div>
+  </div>
+
+  <div class="alerts-row" style="margin-top:2px;">
+    <div class="alerts-table-wrap">
+      <div class="table-header">
+        <div class="table-title">Recent Alerts</div>
+        <div class="filter-btns">
+          <button class="filter-btn active" onclick="filterAlerts(this,'all')">All</button>
+          <button class="filter-btn" onclick="filterAlerts(this,'critical')">Critical</button>
+          <button class="filter-btn" onclick="filterAlerts(this,'high')">High</button>
+          <button class="filter-btn" onclick="filterAlerts(this,'medium')">Medium</button>
+        </div>
+      </div>
+      <div id="alerts-list">
+        <div class="alert-row" data-level="critical">
+          <div class="alert-bar critical"></div>
+          <div class="alert-info">
+            <div class="alert-type">🌊 Flood Warning</div>
+            <div class="alert-loc">📍 Chennai North — 14 min ago</div>
+          </div>
+          <div class="alert-badge critical">Critical</div>
+        </div>
+        <div class="alert-row" data-level="high">
+          <div class="alert-bar high"></div>
+          <div class="alert-info">
+            <div class="alert-type">🌀 Cyclone Alert</div>
+            <div class="alert-loc">📍 Coastal Zone 4 — 32 min ago</div>
+          </div>
+          <div class="alert-badge high">High</div>
+        </div>
+        <div class="alert-row" data-level="critical">
+          <div class="alert-bar critical"></div>
+          <div class="alert-info">
+            <div class="alert-type">🔥 Fire Outbreak</div>
+            <div class="alert-loc">📍 Industrial Sector 7 — 45 min ago</div>
+          </div>
+          <div class="alert-badge critical">Critical</div>
+        </div>
+        <div class="alert-row" data-level="medium">
+          <div class="alert-bar medium"></div>
+          <div class="alert-info">
+            <div class="alert-type">⚡ Earthquake</div>
+            <div class="alert-loc">📍 Region Delta — 1h 10min ago</div>
+          </div>
+          <div class="alert-badge medium">Medium</div>
+        </div>
+        <div class="alert-row" data-level="high">
+          <div class="alert-bar high"></div>
+          <div class="alert-info">
+            <div class="alert-type">🌊 Flash Flood</div>
+            <div class="alert-loc">📍 River Basin East — 2h ago</div>
+          </div>
+          <div class="alert-badge high">High</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="map-placeholder">
+      <div class="table-title">Incident Map</div>
+      <div class="map-visual">
+        <div class="map-grid"></div>
+        <div class="map-pin red" style="left:30%;top:25%;" title="Flood - Critical"></div>
+        <div class="map-pin red" style="left:55%;top:40%;" title="Fire - Critical"></div>
+        <div class="map-pin orange" style="left:70%;top:60%;" title="Cyclone - High"></div>
+        <div class="map-pin orange" style="left:20%;top:65%;" title="Flood - High"></div>
+        <div class="map-pin green" style="left:45%;top:75%;" title="Shelter Active"></div>
+        <div class="map-pin green" style="left:60%;top:20%;" title="Shelter Active"></div>
+        <!-- Road lines -->
+        <svg style="position:absolute;inset:0;width:100%;height:100%;opacity:0.15" xmlns="http://www.w3.org/2000/svg">
+          <line x1="0" y1="50%" x2="100%" y2="50%" stroke="#00AAFF" stroke-width="1" stroke-dasharray="4,8"/>
+          <line x1="50%" y1="0" x2="50%" y2="100%" stroke="#00AAFF" stroke-width="1" stroke-dasharray="4,8"/>
+          <line x1="0" y1="30%" x2="100%" y2="70%" stroke="#00AAFF" stroke-width="0.5" stroke-dasharray="4,12"/>
+        </svg>
+      </div>
+      <div class="map-label">🔴 Disaster Zone &nbsp; 🟢 Active Shelter</div>
+    </div>
+  </div>
+</section>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="features-intro">
+    <div>
+      <div class="section-tag">// SYSTEM CAPABILITIES</div>
+      <div class="section-title">Core Features</div>
+    </div>
+    <p class="features-desc">The DAEMS platform integrates real-time monitoring, multi-channel alerts, evacuation planning, and rescue coordination into a single unified system built for speed and reliability.</p>
+  </div>
+
+  <div class="features-grid">
+    <div class="feature-card">
+      <div class="feature-num">01</div>
+      <span class="feature-icon">🚨</span>
+      <div class="feature-name">Real-Time Alert Generation</div>
+      <div class="feature-desc">Instantly broadcast disaster warnings via SMS, email, and push notifications to affected citizens and rescue authorities.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">02</div>
+      <span class="feature-icon">🗺️</span>
+      <div class="feature-name">Evacuation Route Planning</div>
+      <div class="feature-desc">GPS-integrated route guidance showing safe paths and shelter locations updated in real time based on disaster progression.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">03</div>
+      <span class="feature-icon">🏥</span>
+      <div class="feature-name">Shelter Management</div>
+      <div class="feature-desc">Track shelter capacity, facilities, and availability. Automatically assign evacuees to nearest open shelters.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">04</div>
+      <span class="feature-icon">🚒</span>
+      <div class="feature-name">Rescue Coordination</div>
+      <div class="feature-desc">Manage and dispatch rescue teams and vehicles. Monitor team deployment status across multiple disaster zones.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">05</div>
+      <span class="feature-icon">📍</span>
+      <div class="feature-name">Location Tracking</div>
+      <div class="feature-desc">Real-time GPS tracking of citizens, rescue units, and disaster zones for precise situational awareness.</div>
+    </div>
+    <div class="feature-card">
+      <div class="feature-num">06</div>
+      <span class="feature-icon">📊</span>
+      <div class="feature-name">Reports & Analytics</div>
+      <div class="feature-desc">Generate detailed disaster reports, evacuation statistics, and rescue activity logs exportable as PDF or Excel.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ROLES -->
+<section class="roles" id="roles">
+  <div class="section-tag">// ACCESS CONTROL</div>
+  <div class="section-title">User Roles</div>
+
+  <div class="roles-tabs">
+    <button class="role-tab active" onclick="switchRole(this,'citizen')">Citizen</button>
+    <button class="role-tab" onclick="switchRole(this,'rescue')">Rescue Authority</button>
+    <button class="role-tab" onclick="switchRole(this,'admin')">Administrator</button>
+    <button class="role-tab" onclick="switchRole(this,'volunteer')">Volunteer</button>
+  </div>
+
+  <div class="role-content active" id="role-citizen">
+    <div>
+      <div class="section-tag">// CITIZEN INTERFACE</div>
+      <h3 style="font-family:'Bebas Neue',sans-serif;font-size:2.5rem;letter-spacing:2px;margin-bottom:12px;">Public User Access</h3>
+      <p style="color:var(--muted);font-size:0.9rem;line-height:1.7;">Citizens interact with the system to stay informed, report emergencies, and locate safe shelters during disaster events.</p>
+      <ul class="role-actions">
+        <li>Register / Secure Login</li>
+        <li>Receive Real-Time Disaster Alerts</li>
+        <li>View Evacuation Routes</li>
+        <li>Locate Nearest Safe Shelters</li>
+        <li>Report Emergency Situations</li>
+        <li>Send Location Data via GPS</li>
+        <li>Track Rescue Operation Status</li>
+      </ul>
+    </div>
+    <div class="role-visual">
+      <div class="role-visual-title">CITIZEN</div>
+      <div class="mini-ui">
+        <div class="mini-ui-bar">
+          <div class="mini-dot r"></div>
+          <div class="mini-dot y"></div>
+          <div class="mini-dot g"></div>
+        </div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted);margin-bottom:12px;">CITIZEN PORTAL — dashboard.daems.in</div>
+        <div class="mini-row" style="width:100%;"></div>
+        <div class="mini-row" style="width:80%;"></div>
+        <div class="mini-row" style="width:60%;"></div>
+        <div style="display:flex;gap:8px;margin-top:16px;">
+          <div style="flex:1;height:60px;background:rgba(255,45,45,0.15);border:1px solid rgba(255,45,45,0.3);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:0.6rem;color:var(--red);">🚨 ALERT</div>
+          <div style="flex:1;height:60px;background:rgba(0,170,255,0.1);border:1px solid rgba(0,170,255,0.2);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:0.6rem;color:var(--blue);">📍 MAP</div>
+          <div style="flex:1;height:60px;background:rgba(0,255,136,0.1);border:1px solid rgba(0,255,136,0.2);display:flex;align-items:center;justify-content:center;font-family:'JetBrains Mono',monospace;font-size:0.6rem;color:var(--green);">🏥 SHELTER</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="role-content" id="role-rescue">
+    <div>
+      <div class="section-tag">// RESCUE INTERFACE</div>
+      <h3 style="font-family:'Bebas Neue',sans-serif;font-size:2.5rem;letter-spacing:2px;margin-bottom:12px;">Rescue Authority</h3>
+      <p style="color:var(--muted);font-size:0.9rem;line-height:1.7;">Rescue authorities monitor active disasters, coordinate teams, manage resources, and respond to reported emergencies.</p>
+      <ul class="role-actions">
+        <li>Monitor Active Disaster Events</li>
+        <li>View and Update Evacuation Status</li>
+        <li>Access Shelter Availability</li>
+        <li>Respond to Citizen Emergency Reports</li>
+        <li>Dispatch and Track Rescue Teams</li>
+        <li>Update Rescue Operation Progress</li>
+        <li>Coordinate Resource Allocation</li>
+      </ul>
+    </div>
+    <div class="role-visual">
+      <div class="role-visual-title">RESCUE</div>
+      <div class="mini-ui">
+        <div class="mini-ui-bar">
+          <div class="mini-dot r"></div>
+          <div class="mini-dot y"></div>
+          <div class="mini-dot g"></div>
+        </div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted);margin-bottom:12px;">RESCUE OPS CENTER — ops.daems.in</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <div style="background:rgba(255,45,45,0.1);border:1px solid rgba(255,45,45,0.2);padding:12px;font-family:'JetBrains Mono',monospace;font-size:0.65rem;">
+            <div style="color:var(--red);margin-bottom:4px;">ACTIVE</div>
+            <div style="font-size:1.4rem;color:var(--text);font-family:'Bebas Neue',sans-serif;">12</div>
+            <div style="color:var(--muted);">Incidents</div>
+          </div>
+          <div style="background:rgba(0,255,136,0.1);border:1px solid rgba(0,255,136,0.2);padding:12px;font-family:'JetBrains Mono',monospace;font-size:0.65rem;">
+            <div style="color:var(--green);margin-bottom:4px;">DEPLOYED</div>
+            <div style="font-size:1.4rem;color:var(--text);font-family:'Bebas Neue',sans-serif;">8</div>
+            <div style="color:var(--muted);">Teams</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="role-content" id="role-admin">
+    <div>
+      <div class="section-tag">// ADMIN INTERFACE</div>
+      <h3 style="font-family:'Bebas Neue',sans-serif;font-size:2.5rem;letter-spacing:2px;margin-bottom:12px;">System Administrator</h3>
+      <p style="color:var(--muted);font-size:0.9rem;line-height:1.7;">Administrators configure the entire system, manage users and shelters, and ensure smooth platform operations.</p>
+      <ul class="role-actions">
+        <li>Configure System Settings</li>
+        <li>Manage All User Accounts and Roles</li>
+        <li>Add and Update Shelter Records</li>
+        <li>View Complete System Reports and Logs</li>
+        <li>Manage Disaster Records</li>
+        <li>Monitor System Health and Uptime</li>
+        <li>Control Role-Based Access Permissions</li>
+      </ul>
+    </div>
+    <div class="role-visual">
+      <div class="role-visual-title">ADMIN</div>
+      <div class="mini-ui">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted);margin-bottom:16px;">ADMIN PANEL — admin.daems.in</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);">
+            <span style="font-size:0.75rem;">Total Users</span>
+            <span style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;color:var(--blue);">1,247</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);">
+            <span style="font-size:0.75rem;">Shelters Managed</span>
+            <span style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;color:var(--green);">42</span>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px;background:rgba(255,255,255,0.03);border:1px solid var(--border);">
+            <span style="font-size:0.75rem;">System Uptime</span>
+            <span style="font-family:'Bebas Neue',sans-serif;font-size:1.2rem;color:var(--green);">99.8%</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="role-content" id="role-volunteer">
+    <div>
+      <div class="section-tag">// VOLUNTEER INTERFACE</div>
+      <h3 style="font-family:'Bebas Neue',sans-serif;font-size:2.5rem;letter-spacing:2px;margin-bottom:12px;">Field Volunteer</h3>
+      <p style="color:var(--muted);font-size:0.9rem;line-height:1.7;">Volunteers assist rescue teams on the ground with limited but essential system access for field reporting.</p>
+      <ul class="role-actions">
+        <li>Report Emergency Situations</li>
+        <li>Assist Rescue Team Field Operations</li>
+        <li>View Assigned Shelter Information</li>
+        <li>Receive Operational Instructions</li>
+        <li>Update Field Status Reports</li>
+      </ul>
+    </div>
+    <div class="role-visual">
+      <div class="role-visual-title">VOL</div>
+      <div class="mini-ui">
+        <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted);margin-bottom:16px;">VOLUNTEER APP — field.daems.in</div>
+        <div style="text-align:center;padding:20px 0;">
+          <div style="font-size:3rem;margin-bottom:8px;">🙋</div>
+          <div style="font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:2px;color:var(--orange);">FIELD ACCESS</div>
+          <div style="font-family:'JetBrains Mono',monospace;font-size:0.65rem;color:var(--muted);margin-top:8px;">LIMITED — READ + REPORT</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EVACUATION STEPS -->
+<section class="evacuation" id="evacuation">
+  <div class="section-tag">// RESPONSE PROTOCOL</div>
+  <div class="section-title">How It Works</div>
+
+  <div class="evac-grid">
+    <div class="evac-step">
+      <div class="evac-step-num">// STEP 01</div>
+      <div class="evac-step-name">Disaster Detected</div>
+      <div class="evac-step-desc">The system continuously monitors for disaster events through sensor feeds, authority reports, and external services. Once a threat is detected, it enters an alert generation workflow.</div>
+      <div class="evac-connector"></div>
+    </div>
+    <div class="evac-step">
+      <div class="evac-step-num">// STEP 02</div>
+      <div class="evac-step-name">Alert Broadcast</div>
+      <div class="evac-step-desc">Validated alerts are immediately broadcast to all affected citizens via SMS, email, and push notifications. Rescue authorities receive operational briefings simultaneously.</div>
+      <div class="evac-connector"></div>
+    </div>
+    <div class="evac-step">
+      <div class="evac-step-num">// STEP 03</div>
+      <div class="evac-step-name">Evacuate & Recover</div>
+      <div class="evac-step-desc">Citizens are guided to safe shelters via GPS-optimized routes. Rescue teams are deployed. The system monitors status until the situation is stabilized and recovery is complete.</div>
+    </div>
+  </div>
+</section>
+
+<!-- SHELTERS -->
+<section class="shelter-section" id="shelters">
+  <div class="section-tag">// SHELTER NETWORK</div>
+  <div class="section-title">Active Shelters</div>
+
+  <div class="shelter-grid">
+    <div class="shelter-card">
+      <div class="shelter-status open"><div class="shelter-status-dot open"></div>Open</div>
+      <div class="shelter-name">Government School #3</div>
+      <div class="shelter-location">📍 Anna Nagar, Chennai</div>
+      <div class="capacity-bar-wrap">
+        <div class="capacity-label"><span>Capacity</span><span>350 / 500</span></div>
+        <div class="capacity-bar"><div class="capacity-fill warn" style="width:70%"></div></div>
+      </div>
+      <div class="shelter-facilities">
+        <span class="facility-tag">Food</span>
+        <span class="facility-tag">Water</span>
+        <span class="facility-tag">Medical</span>
+        <span class="facility-tag">Power</span>
+      </div>
+    </div>
+
+    <div class="shelter-card">
+      <div class="shelter-status open"><div class="shelter-status-dot open"></div>Open</div>
+      <div class="shelter-name">Community Hall B2</div>
+      <div class="shelter-location">📍 Tambaram, Chennai</div>
+      <div class="capacity-bar-wrap">
+        <div class="capacity-label"><span>Capacity</span><span>80 / 300</span></div>
+        <div class="capacity-bar"><div class="capacity-fill ok" style="width:27%"></div></div>
+      </div>
+      <div class="shelter-facilities">
+        <span class="facility-tag">Food</span>
+        <span class="facility-tag">Water</span>
+        <span class="facility-tag">Beds</span>
+      </div>
+    </div>
+
+    <div class="shelter-card">
+      <div class="shelter-status full"><div class="shelter-status-dot full"></div>At Capacity</div>
+      <div class="shelter-name">Sports Complex D</div>
+      <div class="shelter-location">📍 Velachery, Chennai</div>
+      <div class="capacity-bar-wrap">
+        <div class="capacity-label"><span>Capacity</span><span>800 / 800</span></div>
+        <div class="capacity-bar"><div class="capacity-fill danger" style="width:100%"></div></div>
+      </div>
+      <div class="shelter-facilities">
+        <span class="facility-tag">Food</span>
+        <span class="facility-tag">Water</span>
+        <span class="facility-tag">Medical</span>
+        <span class="facility-tag">Wi-Fi</span>
+        <span class="facility-tag">Power</span>
+      </div>
+    </div>
+
+    <div class="shelter-card">
+      <div class="shelter-status limited"><div class="shelter-status-dot limited"></div>Limited</div>
+      <div class="shelter-name">District Hospital Hall</div>
+      <div class="shelter-location">📍 Porur, Chennai</div>
+      <div class="capacity-bar-wrap">
+        <div class="capacity-label"><span>Capacity</span><span>180 / 200</span></div>
+        <div class="capacity-bar"><div class="capacity-fill danger" style="width:90%"></div></div>
+      </div>
+      <div class="shelter-facilities">
+        <span class="facility-tag">Medical</span>
+        <span class="facility-tag">Water</span>
+        <span class="facility-tag">Power</span>
+      </div>
+    </div>
+
+    <div class="shelter-card">
+      <div class="shelter-status open"><div class="shelter-status-dot open"></div>Open</div>
+      <div class="shelter-name">Railway Station Hall</div>
+      <div class="shelter-location">📍 Egmore, Chennai</div>
+      <div class="capacity-bar-wrap">
+        <div class="capacity-label"><span>Capacity</span><span>120 / 600</span></div>
+        <div class="capacity-bar"><div class="capacity-fill ok" style="width:20%"></div></div>
+      </div>
+      <div class="shelter-facilities">
+        <span class="facility-tag">Food</span>
+        <span class="facility-tag">Water</span>
+        <span class="facility-tag">Beds</span>
+        <span class="facility-tag">Wi-Fi</span>
+      </div>
+    </div>
+
+    <div class="shelter-card">
+      <div class="shelter-status open"><div class="shelter-status-dot open"></div>Open</div>
+      <div class="shelter-name">Municipal Ground C</div>
+      <div class="shelter-location">📍 Sholinganallur, Chennai</div>
+      <div class="capacity-bar-wrap">
+        <div class="capacity-label"><span>Capacity</span><span>230 / 400</span></div>
+        <div class="capacity-bar"><div class="capacity-fill warn" style="width:57%"></div></div>
+      </div>
+      <div class="shelter-facilities">
+        <span class="facility-tag">Food</span>
+        <span class="facility-tag">Water</span>
+        <span class="facility-tag">Medical</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- REPORT EMERGENCY -->
+<section class="report" id="report">
+  <div class="report-grid">
+    <div>
+      <div class="section-tag">// CITIZEN REPORTING</div>
+      <div class="section-title" style="margin-bottom:0;">Report an Emergency</div>
+      <div style="height:2px;background:var(--red);width:60px;margin:16px 0 40px;"></div>
+      <div class="report-form" id="emergency-form">
+        <div class="form-group">
+          <label class="form-label">Your Name</label>
+          <input type="text" class="form-input" placeholder="Full name" id="f-name">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Contact Number</label>
+          <input type="tel" class="form-input" placeholder="+91 XXXXXXXXXX" id="f-phone">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Disaster Type</label>
+          <select class="form-select" id="f-type">
+            <option value="">Select disaster type</option>
+            <option>🌊 Flood</option>
+            <option>🔥 Fire</option>
+            <option>⚡ Earthquake</option>
+            <option>🌀 Cyclone</option>
+            <option>🌊 Flash Flood</option>
+            <option>⚠️ Other</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Location</label>
+          <input type="text" class="form-input" placeholder="Area, landmark, or address" id="f-location">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Severity Level</label>
+          <div class="severity-row">
+            <button class="severity-btn" data-sev="low" onclick="selectSeverity(this)">Low</button>
+            <button class="severity-btn" data-sev="medium" onclick="selectSeverity(this)">Medium</button>
+            <button class="severity-btn" data-sev="high" onclick="selectSeverity(this)">High</button>
+            <button class="severity-btn" data-sev="critical" onclick="selectSeverity(this)">Critical</button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Description</label>
+          <textarea class="form-textarea" placeholder="Describe the emergency situation..." id="f-desc"></textarea>
+        </div>
+        <button class="submit-btn" onclick="submitReport()">SUBMIT EMERGENCY REPORT</button>
+      </div>
+    </div>
+
+    <div class="report-info">
+      <div class="report-info-title">What Happens After You Report?</div>
+      <div class="report-info-desc">Your report is immediately reviewed by rescue authorities. Response teams are dispatched based on severity and location.</div>
+      <div class="info-items">
+        <div class="info-item">
+          <div class="info-item-icon">📡</div>
+          <div class="info-item-text">
+            <div class="info-item-name">Instant Acknowledgement</div>
+            <div class="info-item-desc">You'll receive an SMS/notification confirming your report was received within seconds.</div>
+          </div>
+        </div>
+        <div class="info-item">
+          <div class="info-item-icon">🔍</div>
+          <div class="info-item-text">
+            <div class="info-item-name">Authority Review</div>
+            <div class="info-item-desc">Rescue authorities validate the report and classify the severity for resource allocation.</div>
+          </div>
+        </div>
+        <div class="info-item">
+          <div class="info-item-icon">🚒</div>
+          <div class="info-item-text">
+            <div class="info-item-name">Team Dispatch</div>
+            <div class="info-item-desc">Nearest available rescue teams and resources are deployed to your reported location.</div>
+          </div>
+        </div>
+        <div class="info-item">
+          <div class="info-item-icon">📲</div>
+          <div class="info-item-text">
+            <div class="info-item-name">Evacuation Guidance</div>
+            <div class="info-item-desc">You'll receive personalized evacuation route and nearest shelter information immediately.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-top">
+    <div class="footer-brand">
+      <div class="footer-logo">DAEMS</div>
+      <p class="footer-desc">Disaster Alert & Evacuation Management System — A Software Engineering Lab project by Riddhi Dalmia, VIT Vellore.</p>
+    </div>
+    <div>
+      <div class="footer-col-title">System</div>
+      <ul class="footer-links">
+        <li><a href="#dashboard">Dashboard</a></li>
+        <li><a href="#features">Features</a></li>
+        <li><a href="#shelters">Shelters</a></li>
+        <li><a href="#report">Report</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">Roles</div>
+      <ul class="footer-links">
+        <li><a href="#roles">Citizen</a></li>
+        <li><a href="#roles">Rescue Authority</a></li>
+        <li><a href="#roles">Administrator</a></li>
+        <li><a href="#roles">Volunteer</a></li>
+      </ul>
+    </div>
+    <div>
+      <div class="footer-col-title">Documentation</div>
+      <ul class="footer-links">
+        <li><a href="#">SRS Document</a></li>
+        <li><a href="#">ER Diagram</a></li>
+        <li><a href="#">UML Models</a></li>
+        <li><a href="#">Deployment Guide</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="footer-bottom">
+    <div class="footer-copy">© 2026 DAEMS — VIT SCOPE SOFTWARE ENGINEERING LAB</div>
+    <div class="footer-credits">
+      Riddhi Dalmia — <span>23BAI0121</span><br>
+      Dr. Misha Chandar B — SCOPE, VIT Vellore
+    </div>
+  </div>
+</footer>
+
+<!-- ALERT MODAL -->
+<div class="modal-overlay" id="alertModal" onclick="closeModal(event)">
+  <div class="modal">
+    <button class="modal-close" onclick="closeModalBtn()">✕</button>
+    <div class="modal-title">Issue Alert</div>
+    <p class="modal-sub">Select disaster type to broadcast an emergency alert.</p>
+    <div class="modal-type-grid">
+      <button class="modal-type-btn" onclick="issueAlert('Flood')">
+        <span class="modal-type-icon">🌊</span>
+        <div class="modal-type-name">Flood</div>
+        <div class="modal-type-desc">Rising water levels</div>
+      </button>
+      <button class="modal-type-btn" onclick="issueAlert('Fire')">
+        <span class="modal-type-icon">🔥</span>
+        <div class="modal-type-name">Fire</div>
+        <div class="modal-type-desc">Fire outbreak</div>
+      </button>
+      <button class="modal-type-btn" onclick="issueAlert('Earthquake')">
+        <span class="modal-type-icon">⚡</span>
+        <div class="modal-type-name">Earthquake</div>
+        <div class="modal-type-desc">Seismic activity</div>
+      </button>
+      <button class="modal-type-btn" onclick="issueAlert('Cyclone')">
+        <span class="modal-type-icon">🌀</span>
+        <div class="modal-type-name">Cyclone</div>
+        <div class="modal-type-desc">Severe storm</div>
+      </button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Alert Zone</label>
+      <input class="form-input" type="text" placeholder="Enter affected area / zone" id="modal-zone">
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+  // Counters
+  function animateCounter(id, target, suffix, duration) {
+    const el = document.getElementById(id);
+    const start = Date.now();
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - start;
+      const progress = Math.min(elapsed / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round(ease * target);
+      el.innerHTML = current + '<span>' + suffix + '</span>';
+      if (progress === 1) clearInterval(timer);
+    }, 16);
+  }
+
+  setTimeout(() => {
+    animateCounter('counter1', 47, '+', 1200);
+    animateCounter('counter2', 18, '+', 1400);
+    animateCounter('counter3', 99, '%', 1600);
+    animateCounter('counter4', 3, 's', 800);
+  }, 800);
+
+  // Role tabs
+  function switchRole(btn, role) {
+    document.querySelectorAll('.role-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.role-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('role-' + role).classList.add('active');
+  }
+
+  // Filter alerts
+  function filterAlerts(btn, level) {
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.alert-row').forEach(row => {
+      row.style.display = (level === 'all' || row.dataset.level === level) ? '' : 'none';
+    });
+  }
+
+  // Severity select
+  let selectedSeverity = '';
+  function selectSeverity(btn) {
+    document.querySelectorAll('.severity-btn').forEach(b => b.classList.remove('selected'));
+    btn.classList.add('selected');
+    selectedSeverity = btn.dataset.sev;
+  }
+
+  // Modal
+  function openModal() {
+    document.getElementById('alertModal').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeModalBtn() {
+    document.getElementById('alertModal').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function closeModal(e) {
+    if (e.target === document.getElementById('alertModal')) closeModalBtn();
+  }
+
+  function issueAlert(type) {
+    const zone = document.getElementById('modal-zone').value || 'Zone A';
+    closeModalBtn();
+    showToast('⚠ ' + type.toUpperCase() + ' ALERT ISSUED — ' + zone.toUpperCase());
+  }
+
+  // Form submit
+  function submitReport() {
+    const name = document.getElementById('f-name').value;
+    const type = document.getElementById('f-type').value;
+    const loc = document.getElementById('f-location').value;
+    if (!name || !type || !loc) {
+      showToast('⚠ Please fill all required fields', true);
+      return;
+    }
+    document.getElementById('f-name').value = '';
+    document.getElementById('f-phone').value = '';
+    document.getElementById('f-type').value = '';
+    document.getElementById('f-location').value = '';
+    document.getElementById('f-desc').value = '';
+    document.querySelectorAll('.severity-btn').forEach(b => b.classList.remove('selected'));
+    selectedSeverity = '';
+    showToast('✓ EMERGENCY REPORT SUBMITTED — AUTHORITIES NOTIFIED');
+  }
+
+  // Toast
+  function showToast(msg, isError) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.style.background = isError ? 'var(--orange)' : 'var(--green)';
+    t.style.color = '#000';
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3500);
+  }
+
+  // Intersection observer for subtle fade-ins
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) e.target.style.opacity = '1';
+    });
+  }, { threshold: 0.1 });
+
+  document.querySelectorAll('.feature-card, .shelter-card, .evac-step, .info-item').forEach(el => {
+    el.style.transition = 'opacity 0.6s ease, transform 0.3s ease, background 0.2s';
+    observer.observe(el);
+  });
+
+  // Simulated live counter
+  setInterval(() => {
+    const el = document.getElementById('counter1');
+    if (el) {
+      const match = el.innerHTML.match(/\d+/);
+      if (match) {
+        const val = parseInt(match[0]);
+        if (Math.random() > 0.7) el.innerHTML = (val + 1) + '<span>+</span>';
+      }
+    }
+  }, 8000);
+</script>
+</body>
+</html>
